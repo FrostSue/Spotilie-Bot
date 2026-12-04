@@ -1,3 +1,4 @@
+const { InlineKeyboard } = require('grammy');
 const { getRecentlyPlayed } = require('../api');
 
 async function handleRecent(ctx) {
@@ -7,13 +8,26 @@ async function handleRecent(ctx) {
 
     const lines = items.map((t, i) => {
       const ago = getTimeAgo(t.played_at);
-      return `${i + 1}. ${t.track_name}\n   ${t.artist_name} · ${ago}`;
+      return `${i + 1}. <b>${escapeHtml(t.track_name)}</b>\n   ${escapeHtml(t.artist_name)} · ${ago}`;
     });
 
-    await ctx.reply(`🎵 Recent plays\n\n${lines.join('\n\n')}`, { parse_mode: 'HTML' });
+    const keyboard = new InlineKeyboard();
+    items.forEach((t, i) => {
+      keyboard.url(`${i + 1}. ${t.track_name.substring(0, 20)}`, `https://open.spotify.com/track/${t.track_id}`);
+      if (i % 2 === 1 || i === items.length - 1) keyboard.row();
+    });
+
+    await ctx.reply(`🎵 <b>Recent plays</b>\n\n${lines.join('\n\n')}`, {
+      parse_mode: 'HTML',
+      reply_markup: keyboard,
+    });
   } catch (err) {
     await ctx.reply(`Error: ${err.message}`);
   }
+}
+
+function escapeHtml(str) {
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function getTimeAgo(ts) {
