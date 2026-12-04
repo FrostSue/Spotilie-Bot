@@ -1,4 +1,4 @@
-const { InputFile } = require('grammy');
+const { InputFile, InlineKeyboard } = require('grammy');
 const { getNowPlaying } = require('../api');
 const { generateNowPlayingCard } = require('../card');
 
@@ -25,7 +25,14 @@ async function handleNow(ctx) {
       durationMs: track.duration_ms,
     });
 
-    await ctx.replyWithPhoto(new InputFile(imgBuffer, 'now-playing.png'));
+    const keyboard = new InlineKeyboard()
+      .url('▶ Play on Spotify', `https://open.spotify.com/track/${track.track_id}`)
+      .row()
+      .text('🔄 Refresh', 'refresh_now');
+
+    await ctx.replyWithPhoto(new InputFile(imgBuffer, 'now-playing.png'), {
+      reply_markup: keyboard,
+    });
   } catch (err) {
     await ctx.reply(`Error: ${err.message}`);
   }
