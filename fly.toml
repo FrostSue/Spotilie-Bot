@@ -1,0 +1,15 @@
+app = "spotilie-bot"
+primary_region = "fra"
+
+[build]
+
+[env]
+  SPOTILIE_API_URL = "https://spotilie.fly.dev"
+
+[[vm]]
+  memory = "256mb"
+  cpu_kind = "shared"
+  cpus = 1
+
+[processes]
+  app = "node bot.js"
