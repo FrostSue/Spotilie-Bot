@@ -1,0 +1,22 @@
+{
+  "name": "spotilie-bot",
+  "version": "1.0.0",
+  "description": "Telegram and WhatsApp bot for Spotilie — real-time Spotify now-playing cards",
+  "main": "bot.js",
+  "scripts": {
+    "start": "node bot.js",
+    "dev": "nodemon bot.js"
+  },
+  "dependencies": {
+    "grammy": "^1.21.1",
+    "@napi-rs/canvas": "^0.1.44",
+    "axios": "^1.6.7",
+    "dotenv": "^16.4.1"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.3"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
