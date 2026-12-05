@@ -72,4 +72,4 @@ function sendAuthPrompt(ctx, userId) {
   );
 }
 
-module.exports = { handleNow, sendAuthPrompt };
+module.exports = { handleNow, sendAuthPrompt, fetchProfilePhoto };
