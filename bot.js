@@ -1,9 +1,11 @@
 require('dotenv').config();
 const axios = require('axios');
-const { Bot, InlineKeyboard } = require('grammy');
+const { Bot, InlineKeyboard, InputFile } = require('grammy');
 const { handleNow } = require('./src/commands/now');
 const { handleRecent } = require('./src/commands/recent');
 const { handleStats } = require('./src/commands/stats');
+const { generateNowPlayingCard } = require('./src/card');
+const { fetchProfilePhoto } = require('./src/commands/now');
 
 const bot = new Bot(process.env.TELEGRAM_BOT_TOKEN);
 const BASE = process.env.SPOTILIE_API_URL || 'http://localhost:3000';
@@ -105,36 +107,44 @@ bot.inlineQuery(/.*/, async (ctx) => {
   const userId = String(ctx.from.id);
   try {
     const { data } = await axios.get(`${BASE}/api/now-playing`, { params: { user_id: userId } });
-    let title, description, spotifyUrl, thumb;
+    let track, spotifyUrl;
 
     if (data.is_playing && data.track) {
-      const t = data.track;
-      title = `▶  ${t.track_name}`;
-      description = `${t.artist_name} — ${t.album_name}`;
-      spotifyUrl = `https://open.spotify.com/track/${t.track_id}`;
-      thumb = t.album_art;
+      track = { ...data.track, isPlaying: true };
     } else if (data.last_played) {
-      const t = data.last_played;
-      title = `◼  ${t.track_name}`;
-      description = `Last played · ${t.artist_name}`;
-      spotifyUrl = `https://open.spotify.com/track/${t.track_id}`;
-      thumb = t.album_art;
+      track = { ...data.last_played, isPlaying: false };
     } else {
       return ctx.answerInlineQuery([]);
     }
 
+    spotifyUrl = `https://open.spotify.com/track/${track.track_id}`;
+
+    const userName = ctx.from.username || ctx.from.first_name || 'Unknown';
+    const profilePhotoBuffer = await fetchProfilePhoto(ctx, userId);
+
+    const imgBuffer = await generateNowPlayingCard({
+      trackName: track.track_name,
+      artistName: track.artist_name,
+      albumName: track.album_name,
+      albumArt: track.album_art,
+      isPlaying: track.isPlaying,
+      progressMs: track.progress_ms,
+      durationMs: track.duration_ms,
+      userName,
+      profilePhotoBuffer,
+    });
+
+    // Upload the card to Telegram to get a file_id, then delete
+    const sent = await ctx.api.sendPhoto(ctx.from.id, new InputFile(imgBuffer, 'card.png'));
+    const fileId = sent.photo[sent.photo.length - 1].file_id;
+    await ctx.api.deleteMessage(ctx.from.id, sent.message_id).catch(() => {});
+
     await ctx.answerInlineQuery([{
-      type: 'article',
+      type: 'photo',
       id: '1',
-      title,
-      description,
-      thumbnail_url: thumb || undefined,
-      input_message_content: {
-        message_text: `🎵 <b>${title}</b>\n${description}\n\n<a href="${spotifyUrl}">▶ Play on Spotify</a>`,
-        parse_mode: 'HTML',
-      },
-      reply_markup: { inline_keyboard: [[{ text: '▶  Play on Spotify', url: spotifyUrl }]] },
-    }], { cache_time: 10 });
+      photo_file_id: fileId,
+      reply_markup: { inline_keyboard: [[{ text: '▶ Play on Spotify', url: spotifyUrl }]] },
+    }], { cache_time: 0 });
   } catch {
     await ctx.answerInlineQuery([]);
   }
