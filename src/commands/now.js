@@ -1,9 +1,31 @@
+const axios = require('axios');
 const { InputFile, InlineKeyboard } = require('grammy');
 const { getNowPlaying } = require('../api');
 const { generateNowPlayingCard } = require('../card');
 
+async function fetchProfilePhoto(ctx, userId) {
+  try {
+    const photos = await ctx.api.getUserProfilePhotos(Number(userId), { limit: 1 });
+    if (!photos.photos || !photos.photos.length) return null;
+    const fileId = photos.photos[0][photos.photos[0].length - 1].file_id;
+    const file = await ctx.api.getFile(fileId);
+    const token = process.env.TELEGRAM_BOT_TOKEN;
+    const url = `https://api.telegram.org/file/bot${token}/${file.file_path}`;
+    const { data } = await axios.get(url, { responseType: 'arraybuffer' });
+    return Buffer.from(data);
+  } catch {
+    return null;
+  }
+}
+
 async function handleNow(ctx) {
   const userId = String(ctx.from.id);
+  const userName = ctx.from.first_name
+    ? ctx.from.last_name
+      ? `${ctx.from.first_name} ${ctx.from.last_name}`
+      : ctx.from.first_name
+    : ctx.from.username || 'Unknown';
+
   try {
     const data = await getNowPlaying(userId);
     let track;
@@ -16,6 +38,8 @@ async function handleNow(ctx) {
       return ctx.reply('Nothing has been played yet. Start listening on Spotify!');
     }
 
+    const profilePhotoBuffer = await fetchProfilePhoto(ctx, userId);
+
     const imgBuffer = await generateNowPlayingCard({
       trackName: track.track_name,
       artistName: track.artist_name,
@@ -24,6 +48,8 @@ async function handleNow(ctx) {
       isPlaying: track.isPlaying,
       progressMs: track.progress_ms,
       durationMs: track.duration_ms,
+      userName,
+      profilePhotoBuffer,
     });
 
     const keyboard = new InlineKeyboard()
@@ -33,7 +59,7 @@ async function handleNow(ctx) {
       reply_markup: keyboard,
     });
   } catch (err) {
-    if (err.response?.status === 400 || err.message?.includes('Missing user_id') || err.message?.includes('Not authenticated')) {
+    if (err.response?.status === 400 || err.message?.includes('Not authenticated')) {
       return sendAuthPrompt(ctx, userId);
     }
     await ctx.reply(`Error: ${err.message}`);
