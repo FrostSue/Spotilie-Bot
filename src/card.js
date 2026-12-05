@@ -1,8 +1,8 @@
 const { createCanvas, loadImage } = require('@napi-rs/canvas');
 
-const CARD_W = 600;
-const CARD_H = 180;
-const ART_W = 180;
+const CARD_W = 700;
+const CARD_H = 220;
+const ART_W = 220;
 
 async function generateNowPlayingCard({
   trackName, artistName, albumName, albumArt,
@@ -15,28 +15,28 @@ async function generateNowPlayingCard({
   // Clip entire card to rounded rect
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(0, 0, CARD_W, CARD_H, 16);
+  ctx.roundRect(0, 0, CARD_W, CARD_H, 18);
   ctx.clip();
 
   // Dark background
   ctx.fillStyle = '#121212';
   ctx.fillRect(0, 0, CARD_W, CARD_H);
 
-  // Album art — full left column with blurred bg
+  // Album art left column
   if (albumArt) {
     try {
       const img = await loadImage(albumArt);
 
       // Blurred full-card background
       ctx.save();
-      ctx.globalAlpha = 0.22;
-      ctx.filter = 'blur(24px)';
+      ctx.globalAlpha = 0.2;
+      ctx.filter = 'blur(28px)';
       ctx.drawImage(img, -20, -20, CARD_W + 40, CARD_H + 40);
       ctx.filter = 'none';
       ctx.globalAlpha = 1;
       ctx.restore();
 
-      // Sharp album art left column
+      // Sharp album art
       ctx.save();
       ctx.beginPath();
       ctx.rect(0, 0, ART_W, CARD_H);
@@ -44,68 +44,65 @@ async function generateNowPlayingCard({
       ctx.drawImage(img, 0, 0, ART_W, CARD_H);
       ctx.restore();
 
-      // Gradient fade album art → dark on the right edge
-      const grad = ctx.createLinearGradient(ART_W - 40, 0, ART_W + 10, 0);
+      // Gradient fade right edge of album art
+      const grad = ctx.createLinearGradient(ART_W - 50, 0, ART_W + 10, 0);
       grad.addColorStop(0, 'rgba(18,18,18,0)');
-      grad.addColorStop(1, 'rgba(18,18,18,0.92)');
+      grad.addColorStop(1, 'rgba(18,18,18,0.95)');
       ctx.fillStyle = grad;
-      ctx.fillRect(ART_W - 40, 0, 50, CARD_H);
+      ctx.fillRect(ART_W - 50, 0, 60, CARD_H);
     } catch (_) {}
   }
 
-  // Dark overlay on right text area
-  ctx.fillStyle = 'rgba(18,18,18,0.6)';
+  // Semi-dark overlay on text area
+  ctx.fillStyle = 'rgba(18,18,18,0.55)';
   ctx.fillRect(ART_W, 0, CARD_W - ART_W, CARD_H);
 
-  const TX = ART_W + 14; // text start X
+  const TX = ART_W + 18;
 
-  // Profile photo circle (top right, only if available)
-  let profileDrawn = false;
+  // Profile photo circle (top right)
   if (profilePhotoBuffer) {
     try {
       const profileImg = await loadImage(profilePhotoBuffer);
-      const pSize = 38;
-      const pX = CARD_W - pSize - 12;
-      const pY = 12;
+      const pSize = 44;
+      const pX = CARD_W - pSize - 14;
+      const pY = 14;
       ctx.save();
       ctx.beginPath();
       ctx.arc(pX + pSize / 2, pY + pSize / 2, pSize / 2, 0, Math.PI * 2);
       ctx.clip();
       ctx.drawImage(profileImg, pX, pY, pSize, pSize);
       ctx.restore();
-      profileDrawn = true;
     } catch (_) {}
   }
 
   // Username
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '700 17px sans-serif';
-  const maxNameW = profileDrawn ? CARD_W - TX - 60 : CARD_W - TX - 16;
-  const displayName = truncate(ctx, userName || 'Unknown', maxNameW);
-  ctx.fillText(displayName, TX, 34);
+  ctx.font = '700 22px sans-serif';
+  const maxNameW = profilePhotoBuffer ? CARD_W - TX - 70 : CARD_W - TX - 16;
+  ctx.fillText(truncate(ctx, userName || 'Unknown', maxNameW), TX, 42);
 
   // "is listening to"
-  ctx.fillStyle = '#B3B3B3';
-  ctx.font = '400 12px sans-serif';
-  ctx.fillText('is listening to', TX, 52);
+  ctx.fillStyle = '#AAAAAA';
+  ctx.font = '400 14px sans-serif';
+  ctx.fillText('is listening to', TX, 64);
 
   // Track name
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '700 19px sans-serif';
-  ctx.fillText(truncate(ctx, trackName, CARD_W - TX - 16), TX, 90);
+  ctx.font = '700 24px sans-serif';
+  ctx.fillText(truncate(ctx, trackName, CARD_W - TX - 16), TX, 108);
 
   // Artist
   ctx.fillStyle = '#B3B3B3';
-  ctx.font = '500 13px sans-serif';
-  ctx.fillText(truncate(ctx, artistName, CARD_W - TX - 16), TX, 110);
+  ctx.font = '500 16px sans-serif';
+  ctx.fillText(truncate(ctx, artistName, CARD_W - TX - 16), TX, 132);
 
   // Album
   ctx.fillStyle = '#737373';
-  ctx.font = '400 12px sans-serif';
-  ctx.fillText(truncate(ctx, albumName, CARD_W - TX - 16), TX, 128);
+  ctx.font = '400 14px sans-serif';
+  ctx.fillText(truncate(ctx, albumName, CARD_W - TX - 16), TX, 154);
 
   // Progress bar
-  const barX = TX, barY = 148, barW = CARD_W - TX - 16, barH = 3;
+  const barX = TX, barY = 180, barW = CARD_W - TX - 18, barH = 4;
   ctx.fillStyle = '#333';
   ctx.beginPath();
   ctx.roundRect(barX, barY, barW, barH, 2);
@@ -126,21 +123,21 @@ async function generateNowPlayingCard({
   };
   if (progressMs && durationMs) {
     ctx.fillStyle = '#737373';
-    ctx.font = '400 10px sans-serif';
-    ctx.fillText(fmtTime(progressMs), barX, barY + 15);
+    ctx.font = '400 11px sans-serif';
+    ctx.fillText(fmtTime(progressMs), barX, barY + 18);
     ctx.textAlign = 'right';
-    ctx.fillText(fmtTime(durationMs), barX + barW, barY + 15);
+    ctx.fillText(fmtTime(durationMs), barX + barW, barY + 18);
     ctx.textAlign = 'left';
   }
 
   // Spotilie branding
   ctx.fillStyle = '#1DB954';
-  ctx.font = '700 10px sans-serif';
+  ctx.font = '700 11px sans-serif';
   ctx.textAlign = 'right';
   ctx.fillText('Spotilie', CARD_W - 10, CARD_H - 6);
   ctx.textAlign = 'left';
 
-  ctx.restore(); // remove card clip
+  ctx.restore();
 
   return canvas.toBuffer('image/png');
 }
