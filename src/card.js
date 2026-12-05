@@ -1,74 +1,116 @@
-const { createCanvas, loadImage, GlobalFonts } = require('@napi-rs/canvas');
+const { createCanvas, loadImage } = require('@napi-rs/canvas');
 
 const CARD_W = 600;
 const CARD_H = 180;
+const ART_W = 180;
 
-async function generateNowPlayingCard({ trackName, artistName, albumName, albumArt, isPlaying, progressMs, durationMs }) {
+async function generateNowPlayingCard({
+  trackName, artistName, albumName, albumArt,
+  isPlaying, progressMs, durationMs,
+  userName, profilePhotoBuffer,
+}) {
   const canvas = createCanvas(CARD_W, CARD_H);
   const ctx = canvas.getContext('2d');
 
-  // Background
-  ctx.fillStyle = '#121212';
+  // Clip entire card to rounded rect
+  ctx.save();
+  ctx.beginPath();
   ctx.roundRect(0, 0, CARD_W, CARD_H, 16);
-  ctx.fill();
+  ctx.clip();
 
-  // Album art with blur background effect
+  // Dark background
+  ctx.fillStyle = '#121212';
+  ctx.fillRect(0, 0, CARD_W, CARD_H);
+
+  // Album art — full left column with blurred bg
   if (albumArt) {
     try {
       const img = await loadImage(albumArt);
-      // Blurred large background art
+
+      // Blurred full-card background
       ctx.save();
-      ctx.globalAlpha = 0.18;
-      ctx.filter = 'blur(20px)';
+      ctx.globalAlpha = 0.22;
+      ctx.filter = 'blur(24px)';
       ctx.drawImage(img, -20, -20, CARD_W + 40, CARD_H + 40);
       ctx.filter = 'none';
+      ctx.globalAlpha = 1;
       ctx.restore();
 
-      // Sharp album art square
+      // Sharp album art left column
       ctx.save();
       ctx.beginPath();
-      ctx.roundRect(20, 20, 140, 140, 10);
+      ctx.rect(0, 0, ART_W, CARD_H);
       ctx.clip();
-      ctx.drawImage(img, 20, 20, 140, 140);
+      ctx.drawImage(img, 0, 0, ART_W, CARD_H);
       ctx.restore();
-    } catch (_) { /* skip if image fails */ }
+
+      // Gradient fade album art → dark on the right edge
+      const grad = ctx.createLinearGradient(ART_W - 40, 0, ART_W + 10, 0);
+      grad.addColorStop(0, 'rgba(18,18,18,0)');
+      grad.addColorStop(1, 'rgba(18,18,18,0.92)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(ART_W - 40, 0, 50, CARD_H);
+    } catch (_) {}
   }
 
-  // Green left accent bar
-  ctx.fillStyle = '#1DB954';
-  ctx.fillRect(0, 0, 4, CARD_H);
+  // Dark overlay on right text area
+  ctx.fillStyle = 'rgba(18,18,18,0.6)';
+  ctx.fillRect(ART_W, 0, CARD_W - ART_W, CARD_H);
 
-  // Status indicator
-  ctx.fillStyle = isPlaying ? '#1DB954' : '#737373';
-  ctx.font = '500 11px -apple-system, sans-serif';
-  ctx.fillText(isPlaying ? '▶  NOW PLAYING' : '◼  LAST PLAYED', 176, 44);
+  const TX = ART_W + 14; // text start X
+
+  // Profile photo circle (top right, only if available)
+  let profileDrawn = false;
+  if (profilePhotoBuffer) {
+    try {
+      const profileImg = await loadImage(profilePhotoBuffer);
+      const pSize = 38;
+      const pX = CARD_W - pSize - 12;
+      const pY = 12;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(pX + pSize / 2, pY + pSize / 2, pSize / 2, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.drawImage(profileImg, pX, pY, pSize, pSize);
+      ctx.restore();
+      profileDrawn = true;
+    } catch (_) {}
+  }
+
+  // Username
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '700 17px sans-serif';
+  const maxNameW = profileDrawn ? CARD_W - TX - 60 : CARD_W - TX - 16;
+  const displayName = truncate(ctx, userName || 'Unknown', maxNameW);
+  ctx.fillText(displayName, TX, 34);
+
+  // "is listening to"
+  ctx.fillStyle = '#B3B3B3';
+  ctx.font = '400 12px sans-serif';
+  ctx.fillText('is listening to', TX, 52);
 
   // Track name
   ctx.fillStyle = '#FFFFFF';
-  ctx.font = '700 22px -apple-system, sans-serif';
-  const shortTrack = trackName.length > 30 ? trackName.substring(0, 28) + '…' : trackName;
-  ctx.fillText(shortTrack, 176, 76);
+  ctx.font = '700 19px sans-serif';
+  ctx.fillText(truncate(ctx, trackName, CARD_W - TX - 16), TX, 90);
 
-  // Artist name
+  // Artist
   ctx.fillStyle = '#B3B3B3';
-  ctx.font = '500 15px -apple-system, sans-serif';
-  const shortArtist = artistName.length > 36 ? artistName.substring(0, 34) + '…' : artistName;
-  ctx.fillText(shortArtist, 176, 100);
+  ctx.font = '500 13px sans-serif';
+  ctx.fillText(truncate(ctx, artistName, CARD_W - TX - 16), TX, 110);
 
-  // Album name
+  // Album
   ctx.fillStyle = '#737373';
-  ctx.font = '400 13px -apple-system, sans-serif';
-  const shortAlbum = albumName.length > 40 ? albumName.substring(0, 38) + '…' : albumName;
-  ctx.fillText(shortAlbum, 176, 120);
+  ctx.font = '400 12px sans-serif';
+  ctx.fillText(truncate(ctx, albumName, CARD_W - TX - 16), TX, 128);
 
-  // Progress bar background
-  const barX = 176, barY = 144, barW = CARD_W - 196, barH = 4;
-  ctx.fillStyle = '#2a2a2a';
+  // Progress bar
+  const barX = TX, barY = 148, barW = CARD_W - TX - 16, barH = 3;
+  ctx.fillStyle = '#333';
   ctx.beginPath();
   ctx.roundRect(barX, barY, barW, barH, 2);
   ctx.fill();
 
-  // Progress bar fill
   if (progressMs && durationMs) {
     const pct = Math.min(progressMs / durationMs, 1);
     ctx.fillStyle = '#1DB954';
@@ -77,25 +119,39 @@ async function generateNowPlayingCard({ trackName, artistName, albumName, albumA
     ctx.fill();
   }
 
-  // Spotilie watermark — top right
-  ctx.fillStyle = '#1DB954';
-  ctx.font = '700 12px -apple-system, sans-serif';
-  ctx.textAlign = 'right';
-  ctx.fillText('Spotilie', CARD_W - 16, 30);
-  ctx.textAlign = 'left';
-
-  // Duration text
-  const fmtTime = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; };
+  // Time stamps
+  const fmtTime = (ms) => {
+    const s = Math.floor(ms / 1000);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  };
   if (progressMs && durationMs) {
     ctx.fillStyle = '#737373';
-    ctx.font = '400 11px -apple-system, sans-serif';
-    ctx.fillText(fmtTime(progressMs), barX, barY + 18);
+    ctx.font = '400 10px sans-serif';
+    ctx.fillText(fmtTime(progressMs), barX, barY + 15);
     ctx.textAlign = 'right';
-    ctx.fillText(fmtTime(durationMs), barX + barW, barY + 18);
+    ctx.fillText(fmtTime(durationMs), barX + barW, barY + 15);
     ctx.textAlign = 'left';
   }
 
+  // Spotilie branding
+  ctx.fillStyle = '#1DB954';
+  ctx.font = '700 10px sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('Spotilie', CARD_W - 10, CARD_H - 6);
+  ctx.textAlign = 'left';
+
+  ctx.restore(); // remove card clip
+
   return canvas.toBuffer('image/png');
+}
+
+function truncate(ctx, text, maxWidth) {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let t = text;
+  while (t.length > 0 && ctx.measureText(t + '…').width > maxWidth) {
+    t = t.slice(0, -1);
+  }
+  return t + '…';
 }
 
 module.exports = { generateNowPlayingCard };
