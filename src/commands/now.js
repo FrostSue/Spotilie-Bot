@@ -20,11 +20,7 @@ async function fetchProfilePhoto(ctx, userId) {
 
 async function handleNow(ctx) {
   const userId = String(ctx.from.id);
-  const userName = ctx.from.first_name
-    ? ctx.from.last_name
-      ? `${ctx.from.first_name} ${ctx.from.last_name}`
-      : ctx.from.first_name
-    : ctx.from.username || 'Unknown';
+  const userName = ctx.from.username || ctx.from.first_name || 'Unknown';
 
   try {
     const data = await getNowPlaying(userId);
