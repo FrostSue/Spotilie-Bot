@@ -10,10 +10,10 @@ const BASE = process.env.SPOTILIE_API_URL || 'http://localhost:3000';
 
 async function isConnected(userId) {
   try {
-    const res = await axios.get(`${BASE}/api/now-playing`, { params: { user_id: userId } });
-    return res.status === 200;
-  } catch (err) {
-    return err.response?.status !== 400;
+    const res = await axios.get(`${BASE}/auth/status`, { params: { user_id: userId } });
+    return res.data.connected === true;
+  } catch {
+    return false;
   }
 }
 
@@ -28,23 +28,31 @@ bot.command('start', async (ctx) => {
 
   if (connected) {
     return ctx.reply(
-      `👋 Hey ${name}!\n\n` +
-      `Your Spotify is already connected to Spotilie.\n\n` +
-      `<b>Commands</b>\n` +
-      `/now — currently playing\n` +
+      `Hi ${name},\n\n` +
+      `Your Spotify is connected. 🎵\n\n` +
+      `/now — now-playing card\n` +
       `/recent — last 5 tracks\n` +
       `/stats — weekly listening stats\n` +
-      `/disconnect — unlink your Spotify`,
+      `/disconnect — unlink Spotify\n\n` +
+      `Share inline by typing <b>@Spotilie_bot</b> in any chat.\n` +
+      `Use /help to see all commands.`,
       { parse_mode: 'HTML' }
     );
   }
 
   return ctx.reply(
-    `👋 Hey ${name}! Welcome to <b>Spotilie</b>.\n\n` +
-    `Track your Spotify listening — now-playing cards, recent plays and weekly stats. ` +
-    `Share what you're listening to with one tap.\n\n` +
-    `<b>To get started, connect your Spotify account:</b>`,
-    { parse_mode: 'HTML', reply_markup: connectKeyboard(userId) }
+    `Hi ${name},\n\n` +
+    `Follow these steps to start using Spotilie —\n\n` +
+    `1. Use /connect to link your Spotify account.\n` +
+    `2. Open the provided link and authorize Spotilie on Spotify.\n` +
+    `3. Once you see a ✅ success message, come back here and use /now.\n\n` +
+    `Share what you're listening to:\n` +
+    `/now — now-playing card\n` +
+    `/recent — last 5 tracks\n` +
+    `/stats — weekly listening stats\n\n` +
+    `Share inline by typing <b>@Spotilie_bot</b> in any chat.\n` +
+    `Use /help to see all commands.`,
+    { parse_mode: 'HTML' }
   );
 });
 
@@ -53,15 +61,29 @@ bot.command('connect', async (ctx) => {
   const connected = await isConnected(userId);
 
   if (connected) {
-    return ctx.reply(
-      `✅ Your Spotify is already connected.\n\nUse /disconnect to unlink it.`
-    );
+    return ctx.reply(`✅ Your Spotify is already connected.\n\nUse /disconnect to unlink it.`);
   }
 
   return ctx.reply(
-    `🔗 <b>Connect your Spotify</b>\n\n` +
-    `Tap the button below, authorize Spotilie on Spotify, then come back here.`,
-    { parse_mode: 'HTML', reply_markup: connectKeyboard(userId) }
+    `Link your Spotify account —\n\n` +
+    `1. Tap the button below.\n` +
+    `2. Authorize Spotilie on Spotify.\n` +
+    `3. Come back here and use /now.`,
+    { reply_markup: connectKeyboard(userId) }
+  );
+});
+
+bot.command('help', async (ctx) => {
+  return ctx.reply(
+    `📖 <b>Spotilie Commands</b>\n\n` +
+    `/now — now-playing card\n` +
+    `/recent — last 5 tracks\n` +
+    `/stats — weekly listening stats\n` +
+    `/connect — link your Spotify\n` +
+    `/disconnect — unlink your Spotify\n` +
+    `/help — show this message\n\n` +
+    `Share inline by typing <b>@Spotilie_bot</b> in any chat.`,
+    { parse_mode: 'HTML' }
   );
 });
 
