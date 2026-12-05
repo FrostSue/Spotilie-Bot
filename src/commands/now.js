@@ -43,10 +43,10 @@ async function handleNow(ctx) {
 function sendAuthPrompt(ctx, userId) {
   const BASE = process.env.SPOTILIE_API_URL || 'http://localhost:3000';
   const keyboard = new InlineKeyboard()
-    .url('🔗 Connect Spotify', `${BASE}/auth/login?user_id=${userId}`);
+    .url('🔗  Connect Spotify', `${BASE}/auth/login?user_id=${userId}`);
   return ctx.reply(
-    '❌ Your Spotify account is not connected yet.\n\nTap the button below to authorize, then come back and try again.',
-    { reply_markup: keyboard }
+    `🎵 <b>Spotify not connected</b>\n\nConnect your account to start tracking your music.`,
+    { parse_mode: 'HTML', reply_markup: keyboard }
   );
 }
 
