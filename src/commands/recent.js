@@ -1,10 +1,12 @@
 const { InlineKeyboard } = require('grammy');
 const { getRecentlyPlayed } = require('../api');
+const { sendAuthPrompt } = require('./now');
 
 async function handleRecent(ctx) {
+  const userId = String(ctx.from.id);
   try {
-    const items = await getRecentlyPlayed(5);
-    if (!items.length) return ctx.reply('No recent plays found.');
+    const items = await getRecentlyPlayed(userId, 5);
+    if (!items.length) return ctx.reply('No recent plays found. Start listening on Spotify!');
 
     const lines = items.map((t, i) => {
       const ago = getTimeAgo(t.played_at);
@@ -22,12 +24,9 @@ async function handleRecent(ctx) {
       reply_markup: keyboard,
     });
   } catch (err) {
+    if (err.response?.status === 400) return sendAuthPrompt(ctx, userId);
     await ctx.reply(`Error: ${err.message}`);
   }
-}
-
-function escapeHtml(str) {
-  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 function getTimeAgo(ts) {
@@ -36,6 +35,10 @@ function getTimeAgo(ts) {
   if (diff < 3600000) return `${Math.floor(diff / 60000)}m ago`;
   if (diff < 86400000) return `${Math.floor(diff / 3600000)}h ago`;
   return new Date(ts).toLocaleDateString();
+}
+
+function escapeHtml(str) {
+  return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 module.exports = { handleRecent };
