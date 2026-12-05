@@ -77,6 +77,13 @@ async function generateNowPlayingCard({ trackName, artistName, albumName, albumA
     ctx.fill();
   }
 
+  // Spotilie watermark — top right
+  ctx.fillStyle = '#1DB954';
+  ctx.font = '700 12px -apple-system, sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('Spotilie', CARD_W - 16, 30);
+  ctx.textAlign = 'left';
+
   // Duration text
   const fmtTime = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; };
   if (progressMs && durationMs) {
@@ -87,13 +94,6 @@ async function generateNowPlayingCard({ trackName, artistName, albumName, albumA
     ctx.fillText(fmtTime(durationMs), barX + barW, barY + 18);
     ctx.textAlign = 'left';
   }
-
-  // Spotilie watermark
-  ctx.fillStyle = '#1DB954';
-  ctx.font = '600 11px -apple-system, sans-serif';
-  ctx.textAlign = 'right';
-  ctx.fillText('Spotilie', CARD_W - 16, CARD_H - 12);
-  ctx.textAlign = 'left';
 
   return canvas.toBuffer('image/png');
 }
